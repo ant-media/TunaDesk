@@ -1,35 +1,48 @@
 <?xml version="1.0" encoding="ISO-8859-1"?>
 <web-app xmlns="http://java.sun.com/xml/ns/j2ee"
 	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-	xsi:schemaLocation="http://java.sun.com/xml/ns/javaee 
+	xsi:schemaLocation="http://java.sun.com/xml/ns/javaee
           http://java.sun.com/xml/ns/javaee/web-app_3_0.xsd"
 	version="3.0">
 
-	<!-- The display-name element contains a short name that is intended to 
+	<!-- The display-name element contains a short name that is intended to
 		be displayed by tools. The display name need not be unique. -->
-	<display-name>StreamApp</display-name>
+	<display-name>TunaDesk</display-name>
 
-	<!-- The context-param element contains the declaration of a web application's 
+	<!-- The context-param element contains the declaration of a web application's
 		servlet context initialization parameters. -->
 	<context-param>
 		<param-name>webAppRootKey</param-name>
-		<param-value>/StreamApp</param-value>
+		<param-value>/TunaDesk</param-value>
 	</context-param>
 
 	<listener>
 		<listener-class>org.red5.logging.ContextLoggingListener
 		</listener-class>
 	</listener>
-	
+
 	<context-param>
         <param-name>logbackDisableServletContainerInitializer</param-name>
         <param-value>true</param-value>
     </context-param>
-	
 
 	<listener>
 		<listener-class>io.antmedia.filter.TokenSessionFilter</listener-class>
 	</listener>
+
+	<!-- For Keycloak Integration -->
+	<!--
+	<filter>
+		<filter-name>springSecurityFilterChain</filter-name>
+		<filter-class>org.springframework.web.filter.DelegatingFilterProxy</filter-class>
+	</filter>
+	<filter-mapping>
+		<filter-name>springSecurityFilterChain</filter-name>
+		<url-pattern>/*</url-pattern>
+	</filter-mapping>
+	-->
+
+
 	<!--  Put RestProxyFilter to the top of the Filter list -->
 	<filter>
 		<filter-name>RestProxyFilter</filter-name>
@@ -50,7 +63,38 @@
 		<filter-name>TokenFilter</filter-name>
 		<url-pattern>/streams/*</url-pattern>
 	</filter-mapping>
-	
+
+
+	<filter>
+		<filter-name>CorsFilter</filter-name>
+		<filter-class>io.antmedia.filter.CorsHeaderFilter</filter-class>
+		<init-param>
+		    <param-name>cors.allowed.origins</param-name>
+		    <param-value>*</param-value>
+		 </init-param>
+		 <init-param>
+			<param-name>cors.allowed.methods</param-name>
+			<param-value>GET,POST,HEAD,OPTIONS,PUT,DELETE</param-value>
+		 </init-param>
+
+		 <!-- cors.allowed.origins -> * and credentials are not supported at the same time.
+		 If you set to cors.allowed.origins to specific domains and support credentials open the below lines
+		 <init-param>
+            <param-name>cors.support.credentials</param-name>
+            <param-value>true</param-value>
+         </init-param>
+         -->
+		 <init-param>
+			<param-name>cors.allowed.headers</param-name>
+            <param-value>Accept, Origin, X-Requested-With, Access-Control-Request-Headers, Content-Type, Access-Control-Request-Method, Authorization</param-value>
+         </init-param>
+         <async-supported>true</async-supported>
+	</filter>
+	<filter-mapping>
+		<filter-name>CorsFilter</filter-name>
+		<url-pattern>/*</url-pattern>
+	</filter-mapping>
+
 	<filter>
 		<filter-name>HttpForwardFilter</filter-name>
 		<filter-class>io.antmedia.filter.HttpForwardFilter</filter-class>
@@ -58,6 +102,16 @@
 	</filter>
 	<filter-mapping>
 		<filter-name>HttpForwardFilter</filter-name>
+		<url-pattern>/streams/*</url-pattern>
+	</filter-mapping>
+
+	<filter>
+		<filter-name>HlsManifestModifierFilter</filter-name>
+		<filter-class>io.antmedia.filter.HlsManifestModifierFilter</filter-class>
+		<async-supported>true</async-supported>
+	</filter>
+	<filter-mapping>
+		<filter-name>HlsManifestModifierFilter</filter-name>
 		<url-pattern>/streams/*</url-pattern>
 	</filter-mapping>
 
@@ -80,37 +134,76 @@
 		<filter-name>DashStatisticsFilter</filter-name>
 		<url-pattern>/streams/*</url-pattern>
 	</filter-mapping>
-	
 	<filter>
-		<filter-name>CorsFilter</filter-name>
-		<filter-class>io.antmedia.filter.CorsHeaderFilter</filter-class>
-		<init-param>
-		    <param-name>cors.allowed.origins</param-name>
-		    <param-value>*</param-value>
-		 </init-param>
-		 <init-param>
-		 	<param-name>cors.allowed.methods</param-name>
-		 	<param-value>GET,POST,HEAD,OPTIONS,PUT,DELETE</param-value>
-		 </init-param>
-		 
-		 <!-- cors.allowed.origins -> * and credentials are not supported at the same time.  
-		 If you set to cors.allowed.origins to specific domains and support credentials open the below lines
-		 <init-param>
-            <param-name>cors.support.credentials</param-name>
-            <param-value>true</param-value>
-         </init-param>
-         -->
-		 <init-param>
-		 	<param-name>cors.allowed.headers</param-name>
-            <param-value>Accept, Origin, X-Requested-With, Access-Control-Request-Headers, Content-Type, Access-Control-Request-Method, Authorization</param-value>
-         </init-param>
-         <async-supported>true</async-supported>
+		<filter-name>SubscriberBlockFilter</filter-name>
+		<filter-class>io.antmedia.filter.SubscriberBlockFilter</filter-class>
+		<async-supported>true</async-supported>
 	</filter>
 	<filter-mapping>
-		<filter-name>CorsFilter</filter-name>
-		<url-pattern>/*</url-pattern>
+		<filter-name>SubscriberBlockFilter</filter-name>
+		<url-pattern>/streams/*</url-pattern>
 	</filter-mapping>
 
+
+	<servlet>
+		<servlet-name>OpenApi</servlet-name>
+	    <servlet-class>io.swagger.v3.jaxrs2.integration.OpenApiServlet</servlet-class>
+
+	    <init-param>
+	      <param-name>openApi.configuration.resourcePackages</param-name>
+	      <param-value>io.antmedia.rest</param-value>
+	    </init-param>
+	  </servlet>
+
+	  <servlet-mapping>
+	    <servlet-name>OpenApi</servlet-name>
+	    <url-pattern>/openapi/*</url-pattern>
+	  </servlet-mapping>
+
+
+  <servlet>
+		<servlet-name>whip-serlvet</servlet-name>
+		<servlet-class>
+			org.glassfish.jersey.servlet.ServletContainer
+		</servlet-class>
+		<init-param>
+			<param-name>jersey.config.server.provider.packages</param-name>
+			<param-value>io.antmedia.whip</param-value>
+		</init-param>
+		<init-param>
+			<param-name>jersey.config.server.provider.classnames</param-name>
+			<param-value>org.glassfish.jersey.media.multipart.MultiPartFeature
+			</param-value>
+		</init-param>
+		<async-supported>true</async-supported>
+		<load-on-startup>1</load-on-startup>
+	</servlet>
+	<servlet-mapping>
+		<servlet-name>whip-serlvet</servlet-name>
+		<url-pattern>/whip/*</url-pattern>
+	</servlet-mapping>
+
+  <servlet>
+		<servlet-name>whep-serlvet</servlet-name>
+		<servlet-class>
+			org.glassfish.jersey.servlet.ServletContainer
+		</servlet-class>
+		<init-param>
+			<param-name>jersey.config.server.provider.packages</param-name>
+			<param-value>io.antmedia.whep</param-value>
+		</init-param>
+		<init-param>
+			<param-name>jersey.config.server.provider.classnames</param-name>
+			<param-value>org.glassfish.jersey.media.multipart.MultiPartFeature
+			</param-value>
+		</init-param>
+		<async-supported>true</async-supported>
+		<load-on-startup>1</load-on-startup>
+	</servlet>
+	<servlet-mapping>
+		<servlet-name>whep-serlvet</servlet-name>
+		<url-pattern>/whep/*</url-pattern>
+	</servlet-mapping>
 
 	<servlet>
 		<servlet-name>jersey-serlvet</servlet-name>
@@ -126,13 +219,36 @@
 			<param-value>org.glassfish.jersey.media.multipart.MultiPartFeature
 			</param-value>
 		</init-param>
+		<async-supported>true</async-supported>
 		<load-on-startup>1</load-on-startup>
 	</servlet>
 	<servlet-mapping>
 		<servlet-name>jersey-serlvet</servlet-name>
 		<url-pattern>/rest/*</url-pattern>
 	</servlet-mapping>
-	
+
+	<servlet>
+		<servlet-name>jersey-analytic-serlvet</servlet-name>
+		<servlet-class>
+			org.glassfish.jersey.servlet.ServletContainer
+		</servlet-class>
+		<init-param>
+			<param-name>jersey.config.server.provider.packages</param-name>
+			<param-value>io.antmedia.analytic</param-value>
+		</init-param>
+		<init-param>
+			<param-name>jersey.config.server.provider.classnames</param-name>
+			<param-value>org.glassfish.jersey.media.multipart.MultiPartFeature
+			</param-value>
+		</init-param>
+		<async-supported>true</async-supported>
+		<load-on-startup>1</load-on-startup>
+	</servlet>
+	<servlet-mapping>
+		<servlet-name>jersey-analytic-serlvet</servlet-name>
+		<url-pattern>/analytic/*</url-pattern>
+	</servlet-mapping>
+
 	<servlet>
 		<servlet-name>chunked-transfer-servlet</servlet-name>
 		<servlet-class>io.antmedia.servlet.ChunkedTransferServlet</servlet-class>
@@ -145,32 +261,36 @@
 		<url-pattern>*.mpd</url-pattern>
 		<url-pattern>*.m4s</url-pattern>
 	</servlet-mapping>
-	
-	
-	<servlet-mapping>
-		<servlet-name>jsp</servlet-name>
-		<url-pattern>*.html</url-pattern>
-	</servlet-mapping>
 
+	<servlet>
+		<servlet-name>hls-upload-servlet</servlet-name>
+		<servlet-class>io.antmedia.servlet.UploadHLSChunk</servlet-class>
+		<async-supported>true</async-supported>
+		<load-on-startup>1</load-on-startup>
+	</servlet>
+	<servlet-mapping>
+		<servlet-name>hls-upload-servlet</servlet-name>
+		<url-pattern>/hls-upload/*</url-pattern>
+	</servlet-mapping>
 	<mime-mapping>
 		<extension>m3u8</extension>
-		<mime-type>application/x-mpegURL</mime-type>
+		<mime-type>application/vnd.apple.mpegurl</mime-type>
 	</mime-mapping>
 	<mime-mapping>
 		<extension>ts</extension>
 		<mime-type>video/MP2T</mime-type>
 	</mime-mapping>
-	
+
 	<mime-mapping>
 		<extension>mpd</extension>
 		<mime-type>application/dash+xml</mime-type>
 	</mime-mapping>
-	
+
 	<mime-mapping>
 		<extension>m4s</extension>
 		<mime-type>video/iso.segment</mime-type>
 	</mime-mapping>
-	
+
 	<mime-mapping>
 		<extension>mjs</extension>
 		<mime-type>text/javascript</mime-type>
@@ -185,7 +305,7 @@
 		<filter-name>RestJWTAuthenticationFilter</filter-name>
 		<url-pattern>/rest/*</url-pattern>
 	</filter-mapping>
-	
+
 	<filter>
 		<filter-name>ContentSecurityPolicyHeaderFilter</filter-name>
 		<filter-class>io.antmedia.filter.ContentSecurityPolicyHeaderFilter</filter-class>
@@ -196,17 +316,17 @@
 		<url-pattern>/*</url-pattern>
 	</filter-mapping>
 
+
 	<filter>
-		<filter-name>RestAuthenticationFiler</filter-name>
+		<filter-name>IPFilter</filter-name>
 		<filter-class>io.antmedia.filter.IPFilter</filter-class>
 		<async-supported>true</async-supported>
 	</filter>
 	<filter-mapping>
-		<filter-name>RestAuthenticationFiler</filter-name>
+		<filter-name>IPFilter</filter-name>
 		<url-pattern>/rest/*</url-pattern>
-		
-		<!-- Add chunked servlet security filter. I'm not sure it's a good idea but it provides just simple protection  -->
 		<url-pattern>/chunked/*</url-pattern>
+		<url-pattern>/hls-upload/*</url-pattern>
 	</filter-mapping>
 
 	<filter>
@@ -214,6 +334,11 @@
 		<filter-class>org.apache.catalina.filters.ExpiresFilter</filter-class>
 		<init-param>
 			<param-name>ExpiresByType application/x-mpegURL</param-name>
+			<param-value>access plus 0 seconds</param-value>
+		</init-param>
+		<!-- M3U8 mime-type is  application/vnd.apple.mpegurl so add the expire filter   -->
+		<init-param>
+			<param-name>ExpiresByType application/vnd.apple.mpegurl</param-name>
 			<param-value>access plus 0 seconds</param-value>
 		</init-param>
 		<init-param>
@@ -237,7 +362,7 @@
 		<dispatcher>REQUEST</dispatcher>
 	</filter-mapping>
 
-	<!-- The security-constraint element is used to associate security constraints 
+	<!-- The security-constraint element is used to associate security constraints
 		with one or more web resource collections -->
 	<security-constraint>
 		<web-resource-collection>
